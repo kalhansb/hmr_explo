@@ -613,9 +613,10 @@ unchanged: exploration claims work as today.
   - The slot is the first one every robot can make. For each robot, the time
     left before the slot must cover its lead from its last heard position
     (mine: my current position).
-  - Lead = path distance to the cell ÷ 0.40 m/s × 1.2 (Q56). Path distance is
-    `GlobalAllocator::costMm` between cells, or the straight line without a
-    cell world.
+  - Lead = distance to the cell ÷ 0.40 m/s × 1.2 (Q56). The distance is the
+    straight line to the cell centre. It was `GlobalAllocator::costMm` until
+    the gen-34 pilot showed that cost counts unknown as blocked and made the
+    lead 2-3x the trip.
 - **Depart** when `now + lead ≥ slot time`, or at once if this robot has
   finished (Q63(2)). Departure is latched and clears with the booking.
 - **Spot** (Q65). Each attendee drives to its own spot on a 3 m ring around the
