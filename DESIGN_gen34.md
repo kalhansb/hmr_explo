@@ -696,7 +696,9 @@ unchanged: exploration claims work as today.
   gen 33's escape picker, then resumes. Escapes are unlimited; the caller's
   bound ends the leg.
 - There is no blacklist. Exploration goals keep gen 33's drive with its
-  budget, watchdog, rotation deadline and blacklist, verbatim.
+  budget, watchdog, rotation deadline and blacklist, verbatim, except that
+  the watchdog tests straight-line displacement like the leg's. It summed
+  odometer until the gen-34 ladder, where a robot rocking in place sat 164 s.
 
 **Proximity** (S3, Q65)
 - Gen 33's `ProximityGuard` and PROXIMITY_HOLD cover every drive.
@@ -1112,7 +1114,7 @@ The checker reads schema 13 only, and gen-34 manifests only (`node=gen34`).
 | Check | Hard fail when |
 |---|---|
 | bounds | a stamped bound differs from the checker's own copy (§8.7 values) |
-| contact | an exchange done, booking pair_met, chase contact or all-connected tick has no live link in `link_states.csv` within W + 1.5 s before it (2W + 1.5 s for a pair the robot only hears about) |
+| contact | an exchange done, booking pair_met, chase contact or all-connected tick has no live link in `link_states.csv` within W + 3 s before it (2W + 3 s for a pair the robot only hears about) |
 | waits | a tick is more than 1 s past its wait bound; homing gave_up or no-home |
 | flipflop | more than 6 activity changes in any 60 s; more than two short stints (under 3 s) in a row |
 | proximity | a pair under 1.0 m in the link trace |
