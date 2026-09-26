@@ -2315,3 +2315,32 @@ drop_aborted 2, drop_overflow 0, backlog ~2.8 MB. Receiver: remote frames of
 ~575 k voxels with ~460 k unchanged, age 0.2 s, wall_ms 105–130. The two
 remaining reviews (emulator; receiver and scripts) were not re-run before
 the hand-off.
+
+**2026-09-26: remaining reviews and full smoke (run box).** Emulator review: the
+progressive path (AdvanceTransmissions and Transmit, the per-tick airtime split,
+latest supersede on enqueue, abort on disconnect, and resume of a cut reliable
+message) matches 12.3 and 12.7, with no findings. `comms_tx_model_calib.py`
+C1–C5 all pass again. The receiver (skip_unchanged, full-topic QoS) and runner
+(map_stream, PEER_BIN_PATTERN) reviews had no findings either. The calibration
+suites all pass: campaign_guard 201/201, comms_gates 36/36 and gen34_check.
+
+Smoke, N=2 off seed 1, full length, TX_MODEL=progressive in both cells:
+
+| cell | t_sim | wall | bytes/dir | latest_relayed | superseded | aborted |
+|---|---|---|---|---|---|---|
+| fmsmoke_delta | 1139 | 1306 | 258 / 235 MB | 0 | 0 | 0 |
+| fmsmoke_full | 2174 | 2550 | 1.81 / 1.81 GB | 498 / 495 | 3080 / 2906 | 38 / 38 |
+
+- Both cells were gates CLEAN, and PAIR OK differs only in map_stream and
+  share_full_period_s.
+- Liveness was ok. map_agree end was 0.00% in both cells; at-latch it was 5.10%
+  for delta and 0.01% for full.
+- Late frames were 4.4 M voxels, 12.9 MB raw and 8.1 MB LZ4. The sender
+  work_ms mean was 375 and skip_busy was ~800 of ~4400 ticks.
+- The receivers ran near 100% CPU. Own-delta callbacks kept a 0.54–0.57 s mean
+  gap in both arms (max 2.4 s), so there was no starvation.
+- Received frame age late in the run was ~2 s, which is the air time.
+- The full cell had 5 no-progress failures. At (22.5, 7.7) both robots chose the
+  same goal and blocked each other (clearance 0.37 m).
+- Identical fused maps make the off-arm robots choose alike. That is treatment
+  behaviour, not a defect, so it stays in.
