@@ -601,7 +601,8 @@ unchanged: exploration claims work as today.
   current plan and the one before it.
 - **Renewal.** At a met full meeting for slot k, robot 0 issues version + 1
   with `renewed_at_slot = k` and a fresh cell from the solver. If the solve
-  fails, the new version keeps the same cell.
+  fails, the new version keeps the same cell. **Amended (§13):** robot 0 also
+  renews a slot it no longer holds when the peers' beacons show it fully met.
 - **Split recovery** (amended in §11.1). Each robot keeps a table of the
   highest plan it knows every robot to hold, and the beacon carries it. Even
   slots use my plan's cell; odd slots use the cell of the lowest version in
@@ -628,7 +629,8 @@ unchanged: exploration claims work as today.
   - A pair is met if either member lists the other for the same slot.
   - The meeting is met when every pair of the N robots is met.
   - A full meeting also waits for the renewal: every beacon must show
-    `renewed_at_slot = k`, bounded by patience.
+    `renewed_at_slot = k`, bounded by patience. **Amended (§13):**
+    `renewed_at_slot ≥ k`.
 - **Patience** (Q53). One clock per booking, started at arrival.
   - It resets on progress: a sequence number from any attendee rising, or an
     attendee heard for the first time in this booking. A new contact alone
@@ -2344,3 +2346,70 @@ Smoke, N=2 off seed 1, full length, TX_MODEL=progressive in both cells:
   same goal and blocked each other (clearance 0.37 m).
 - Identical fused maps make the off-arm robots choose alike. That is treatment
   behaviour, not a defect, so it stays in.
+
+## 13. Renewal for a slot robot 0 no longer holds (gen 36, 2026-09-29)
+
+**Defect.** Robot 0 renewed the plan only from inside its own booking, and only
+once that booking had departed (`bookingPass`, the full_met block). By Q55 a
+slot is fully met when every pair is listed by either member, so a slot can be
+met without robot 0 holding it. Nobody then renews it, and every other attendee
+holds at the cell until `full_met + meeting_patience_sec` (120 s). The plan cell
+is not refreshed either. There are three ways in:
+- robot 0's booking, not yet departed, ends as an encounter while a departed
+  peer lists robot 0 (the common case);
+- robot 0 holds a different slot (for example a finished robot 0 booked slot
+  k+1 from a peer's stale position, while the peer booked k);
+- robot 0's booking for k ended as partial, patience or backstop before the
+  listings arrived.
+
+**Evidence.** g35smoke_pessimistic_n2 hybrid seed 1, slot 0: bestla departed,
+full_met at t_rel 242.5; atlas cleared as an encounter at 243.7; bestla released
+at 362.5 = full_met + 120.0 s, logged `met` via `booking_renewal_unseen`. The
+same happened in rv2s1_pessimistic_n2 hybrid (slot 3, gen 34) and in three lad5
+cells (n2 rendezvous seed 2, n3 hybrid seed 5, n3 rendezvous seed 3). At slot 1 of the same cell the roles were
+reversed: robot 0 had departed, renewed at once, and nobody waited.
+
+**Fix** (`team_core.cpp`, two changes):
+1. After the `renewed` clear, robot 0 renews any slot k that a peer's beacon
+   names (`meeting_slot`) when `k > renewed_at_slot`, it has not renewed k
+   already, `fullMet(k)` holds, and robot 0 does not hold k itself. A held slot
+   still renews from the booking. That exclusion is load-bearing: without it,
+   the renewal can land before the booking's own full_met in the same pass, so
+   the retarget check moves robot 0 off its spot mid-meeting, against §11.1
+   ("the proposer must stay"). `booking_retargeted` rose 1431→1655 at
+   rendezvous N=2 in the harness without it.
+2. A fully met booking ends on `renewed_at_slot ≥ slot`, not `=`, as the
+   `renewed` clear of an unmet booking already did. Without it, when two slots
+   are met at once (robot 0 holds k, the peer lists robot 0 for k+1), the k
+   booking strands for 120 s.
+
+**Design check.** Before the build a Fable 5.1 agent checked the diagnosis and
+the design against this document and the code: N = 3 and 4, stale beacons,
+provisional and firmed plans, the §11.1 odd-slot cells, team_finished, the
+own-interval guard (P5), re-booking, a later held slot, the chase, and the off
+and pursuit arms (which never reach `bookingPass`). Verdict: safe to build,
+with the exclusion kept and the `≥` added.
+
+**Tests.**
+- Unit (`test_team_core`, 83 of 83 pass):
+  `RobotZeroRenewsASlotItsEncounterEndedWhenAPeerMetIt` (a replay of the g35
+  sequence), `RobotZeroRenewsForTwoDepartedPeersAfterItsEncounter` (N = 3),
+  `RobotZeroRenewsAPeersSlotWhileHoldingALaterOne`,
+  `ARenewalAtALaterSlotReleasesAMetBookingToo` (needs the `≥`), and
+  `AProposerListedFirstStaysAtItsSpot` (needs the exclusion).
+- Mutants: the old code and "no renewal from beacons" each fail the first
+  four; "`=` kept" fails the fourth; "no exclusion" fails the fifth.
+- Harness: new property **P7**, a fully met booking is released within 30 s
+  while robot 0 has been all-connected on every tick since the full meeting.
+  Over 1000 seeds per arm and N, P1–P7 all pass. P7 fails the old code (74
+  faults) and "`=` kept" (6). `booking_renewal_unseen` at N = 2 / 3 / 4:
+  rendezvous 5 / 12 / 12 and hybrid 8 / 10 / 10, down from 793 / 291 / 90 and
+  832 / 416 / 184. Off and pursuit are unchanged.
+
+**Out of scope, on the record.** At N > 2 the encounter rule cancels a
+not-yet-departed booking once every pair has exchanged. Q26 says a chance
+encounter never cancels a booked meeting at N > 2. When two or more robots
+clear as an encounter and a departed robot has exchanged with all of them, the
+pair between them is never listed. The meeting is then not met, and the
+departed robot holds until the window closes (`partial`). That is the larger
+remaining source of held-at-the-cell time at N ≥ 3. It is not changed here.
