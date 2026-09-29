@@ -2413,3 +2413,34 @@ clear as an encounter and a departed robot has exchanged with all of them, the
 pair between them is never listed. The meeting is then not met, and the
 departed robot holds until the window closes (`partial`). That is the larger
 remaining source of held-at-the-cell time at N ≥ 3. It is not changed here.
+
+## 14. A write-off tick re-plans (gen 37, 2026-09-29)
+
+**Live check of §13.** g36smoke_pessimistic_n2 hybrid seed 1 (gen 36, CLEAN,
+t_sim 961) hit the §13 case at slot 1. Robot 0's booking, not yet departed,
+ended as an encounter at t_rel 585.7, and robot 0 renewed (v3,
+`renewed_at_slot` 1) on the same tick. bestla had departed, arrived and met in
+full at 583.2, and was released at 586.6, 3.4 s after the full meeting. In
+g35smoke that wait was 120 s. Slot 0 renewed from the held booking as before.
+
+**Defect.** The gen-35 stale-focus write-off runs in the allocator bookkeeping
+after the pick, so the pick of that same tick came from a tour that still held
+the written-off cell. Rank 0 is that cell's neighbourhood, so the robot drove
+one more trip to ground it had just given up on. Every write-off in the
+gen-35/36 smokes did this, 13 of 13, and each trip took 17–82 s. The longest
+was bestla in g36smoke n2, cell 75: the write-off and `Step 17: selected goal
+(7.60, 17.40) ... cost=34.86` are adjacent log lines, followed by 82 s of
+driving that left the ROI unknown fraction at 0.6596 → 0.6595. It happens in
+every arm, since all four use the allocator.
+
+**Fix** (`explo_planner_node.cpp`, `doPlan`). After a write-off, the allocation
+is logged and `doPlan` returns. The robot stays in PLAN, as on a tick with no
+map, and the next tick re-solves with the cell COVERED, so the focus moves. The
+cost is one extra plan (about 2 s) per write-off, where it used to be a trip.
+Each fire writes off a different cell (the write-off is sticky), so a run of
+re-plans is bounded. The WARN now ends "and re-planning". The only reader of
+allocation events outside the node is `sim/equiv_gate_calib.py`, a calibration
+script, not a campaign gate. explo_planner b6c943e, explo_planner_node
+ea75954628f3b4d0. All 30 suites pass. `doPlan` has no unit test, so the smoke
+is the behavioural check: after each demoted allocation, the next event must be
+another allocation with a different focus, not a goal near the cell.
