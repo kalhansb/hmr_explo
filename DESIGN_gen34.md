@@ -2444,3 +2444,29 @@ script, not a campaign gate. explo_planner b6c943e, explo_planner_node
 ea75954628f3b4d0. All 30 suites pass. `doPlan` has no unit test, so the smoke
 is the behavioural check: after each demoted allocation, the next event must be
 another allocation with a different focus, not a goal near the cell.
+
+**Smoke (g37smoke, pessimistic v2_phy, both cells CLEAN, `gen34_check` CLEAN
+per cell).** n2 hybrid, t_sim 995: every write-off (9, atlas 5 and bestla 4)
+was followed 2.1–2.6 s later by another allocation on a new focus, never by a
+goal. Renewals released the departed peer 2.0 s and 2.1 s after full_met. n3
+rendezvous, t_sim 927: all 8 write-offs re-planned 1.2–1.9 s later, including
+two chains of distinct cells (husky 24→25→23, bestla 27→37). Both N = 3
+meetings were full: robot 0 renewed on full_met, and both peers were released
+about 1 s later. There were no patience, backstop, partial or missed endings.
+
+**Side effect, accepted.** A write-off tick and its re-plan are two solves of
+about 2.4 s back to back. The main tick timer is ready again when the first one
+returns, so it runs before the heartbeat timer and the beacon callbacks. In n2
+this happened on 4 of 9 write-offs: "Heartbeat suppressed … in state PLAN" and
+"Heartbeat tick LATE" at 5.1–6.6 s against the 5 s claim TTL. It did not
+happen in n3. The lapsed claim is the one for the goal just reached, the new
+claim is published on selection, presence rides on the team beacon, and a ~5 s
+drain hold is inside the 10 s presence window. `gen34_check`'s contact check
+(3.0 s slack for one solve) stayed CLEAN.
+
+**Watch item, not a gen-37 defect.** In n3, from t_rel 580 to 740, all three
+robots were navigating and the ROI unknown fraction went only from 0.6433 to
+0.6422. Atlas picked goals 6–12 m apart around (22, 0), each at about 15 000
+predicted info. This is the census-freeze tail that gen 35 mitigates: the
+write-offs at 641–734 are that mechanism at K = 3. It began before any
+write-off. The ladder measures it.
