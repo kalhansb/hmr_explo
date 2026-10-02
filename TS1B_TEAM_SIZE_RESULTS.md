@@ -230,6 +230,50 @@ No pooled-across-rung contrast is reported. Rung composition differs by arm
 refuses to pool unbalanced data rather than quietly returning a rung-weighted
 arm contrast.
 
+### Connectivity by arm (added 2026-09-29)
+
+The rung table above pools the four arms. Split by arm, on the same
+exposure-normalised quantity (each cell's seconds divided by its own `t_end`,
+then averaged, because slower arms run longer). The pooled rung means reproduce
+0.648 / 0.352 / 0.193 exactly. All 20 cells per arm are used at every rung,
+including the two latch-less hybrid cells, since `t_end` exists for all 240.
+Contrasts are against `off`, two-sided Monte Carlo permutation, 200k.
+
+Fraction of the run a robot had no connected peer (`isolation_mean / t_end`):
+
+| rung | off | pursuit | rendezvous | hybrid |
+|------|-----|---------|------------|--------|
+| N=2 | 0.762 | 0.611 (−0.152, p 0.0063) | 0.574 (−0.188, p 0.0011) | 0.646 (−0.117, p 0.036) |
+| N=3 | 0.402 | 0.289 (−0.113, p 0.011) | 0.404 (+0.002, p 0.95) | 0.312 (−0.090, p 0.028) |
+| N=4 | 0.261 | 0.134 (−0.127, p 0.0002) | 0.245 (−0.016, p 0.63) | 0.132 (−0.129, p 0.0003) |
+
+Pair deep-outage fraction (`pair_deep_outage_mean / t_end`; identical to the
+table above at N=2, one pair):
+
+| rung | off | pursuit | rendezvous | hybrid |
+|------|-----|---------|------------|--------|
+| N=3 | 0.611 | 0.504 (−0.107, p 0.0027) | 0.608 (−0.003, p 0.92) | 0.547 (−0.064, p 0.028) |
+| N=4 | 0.550 | 0.486 (−0.064, p 0.011) | 0.510 (−0.041, p 0.11) | 0.484 (−0.066, p 0.0047) |
+
+**Every reconnecting arm is less isolated than `off` at N=2. At N=3 and N=4
+only the arms that pursue (pursuit, hybrid) keep that advantage; rendezvous is
+indistinguishable from `off`** (p 0.95 and 0.63), while pursuit and hybrid
+roughly halve isolated time at N=4. It is the arm-level form of "reconnection
+buys connectivity, not speed": hybrid, 28.6% slower than `off` at N=3, is also
+less isolated there. Why rendezvous stops helping above N=2 is not tested here.
+
+Bonferroni over the nine contrasts per metric is p < 0.0056. Isolation passes
+for rendezvous at N=2, pursuit at N=4 and hybrid at N=4 (pursuit at N=2 misses
+at 0.0063); deep outage passes for pursuit at N=3 and hybrid at N=4. Secondary
+and unregistered, like the rest of this section.
+
+The denominator is whole-run `t_end`, to match the published rung figures.
+Every arm ends regrouped by homing, which dilutes arm differences; integrating
+to the latch instead would likely widen them.
+
+Script: `~/hmr_campaign/ts1_analysis/ts1b_arm_connectivity.py` (exits non-zero
+if the rung means stop reproducing the published figures).
+
 ## Secondary — coverage at termination
 
 2D CellWorld `covered_fraction`, team mean over robots. This is a free-varying
