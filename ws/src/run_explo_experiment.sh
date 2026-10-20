@@ -37,8 +37,8 @@
 #                         + 3 static extrinsic publishers + the bag play
 #   hmr_seg (svc seg)   : seg_node -> /scovox/segmentation/colored + reframed depth+info
 #   scovox  (svc scovox): fused scovox_mapping_node + explo_planner (built into a
-#                         /tmp/ovl overlay ws on first run; EXPLO_REBUILD=1 forces
-#                         a re-copy + rebuild after host edits to explo_planner)
+#                         /tmp/ovl overlay ws on first run and whenever the
+#                         explo_planner code changes; EXPLO_REBUILD=1 forces it)
 #                         + RViz (explo_planner/.../rviz/explo_experiment.rviz)
 #
 # explo_planner is NOT mounted into any container: it is tar-streamed into the
@@ -78,8 +78,8 @@ LIDAR_ONLY="${LIDAR_ONLY:-}"                # LIDAR_ONLY=1 -> no seg node / came
                                             # topics; planner is unaffected (it
                                             # reads Beta occupancy only)
 EXPLO_REBUILD="${EXPLO_REBUILD:-}"          # EXPLO_REBUILD=1 -> re-copy + rebuild
-                                            # the explo_planner overlay even if the
-                                            # binary already exists
+                                            # the explo_planner overlay even if it
+                                            # matches the checked-out code
 
 dc_loc()    { docker compose -f "$LOC_DIR/compose.yaml"    "$@"; }
 dc_seg()    { docker compose -f "$SEG_DIR/compose.yaml"    "$@"; }
@@ -118,8 +118,23 @@ fi
 #    and built against /scovox/install (scovox_core + scovox_msgs underlay).
 PLANNER_BIN=/tmp/ovl/install/explo_planner/lib/explo_planner/explo_planner_node
 OVL_SHARE=/tmp/ovl/install/explo_planner/share/explo_planner
-if [ -n "$EXPLO_REBUILD" ] || ! dc_scovox exec -T scovox bash -c "test -x $PLANNER_BIN"; then
-  echo "[orch] building explo_planner overlay in scovox (first run or EXPLO_REBUILD=1; ~20 s)…"
+# Fingerprint of the explo_planner code (sources, headers, msgs, CMake and
+# package files; config is re-synced on every run). The overlay is rebuilt
+# when it differs from the fingerprint stored at its last build, so a replay
+# never runs a binary older than the checkout.
+explo_src_hash() {
+  (cd "$HERE" && find explo_planner \
+       \( -name .git -o -name build -o -name install -o -name log \) -prune -o \
+       -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \
+                  -o -name '*.msg' -o -name '*.srv' -o -name '*.action' \
+                  -o -name CMakeLists.txt -o -name package.xml \) -print0 |
+     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40)
+}
+EXPLO_SRC_HASH="$(explo_src_hash)"
+EXPLO_STAMP=/tmp/ovl/explo_src.sha1
+if [ -n "$EXPLO_REBUILD" ] || ! dc_scovox exec -T scovox bash -c \
+    "test -x $PLANNER_BIN && test \"\$(cat $EXPLO_STAMP 2>/dev/null)\" = $EXPLO_SRC_HASH"; then
+  echo "[orch] building explo_planner overlay in scovox (first run, code changed or EXPLO_REBUILD=1; ~20 s)…"
   tar --exclude=.git --exclude=build --exclude=install --exclude=log \
       -C "$HERE" -cf - explo_planner | \
     dc_scovox exec -T scovox bash -c \
@@ -129,14 +144,16 @@ if [ -n "$EXPLO_REBUILD" ] || ! dc_scovox exec -T scovox bash -c "test -x $PLANN
     cd /tmp/ovl && colcon build --packages-select explo_planner \
       --cmake-args -DCMAKE_BUILD_TYPE=Release
   '
+  dc_scovox exec -T scovox bash -c "echo $EXPLO_SRC_HASH > $EXPLO_STAMP"
 else
-  echo "[orch] explo_planner overlay binary present — skipping build (EXPLO_REBUILD=1 to force)."
+  echo "[orch] explo_planner overlay matches the code — skipping build (EXPLO_REBUILD=1 to force)."
 fi
 
 # Params + RViz layouts live in the explo_planner repo and reach the container
 # only via install(DIRECTORY config launch rviz ...) in its CMakeLists. The build
-# above is SKIPPED whenever the binary already exists, so an edited or newly
-# added config would otherwise never arrive. Re-sync unconditionally: a few kB
+# above is SKIPPED while the binary matches the code (configs are not in its
+# fingerprint), so an edited or newly added config would otherwise never
+# arrive. Re-sync unconditionally: a few kB
 # of tar, and it turns parameter tuning into edit-and-rerun with no rebuild.
 tar -C "$HERE/explo_planner/explo_planner" -cf - config rviz | \
   dc_scovox exec -T scovox bash -c "mkdir -p $OVL_SHARE && tar -C $OVL_SHARE -xf -"
@@ -203,10 +220,11 @@ dc_scovox exec -d scovox bash -lc '
     > /tmp/scovox.log 2>&1
 '
 
-# 3b) explo_planner in scovox, against the LIVE fused map. The params file
-#     lives in the scovox repo (config/exploration_fused_bag.yaml), which is
-#     bind-mounted at /scovox — host edits apply on the next run with no
-#     rebuild or copy (the overlay install's own copy would go stale). Node
+# 3b) explo_planner in scovox, against the LIVE fused map. The params file is
+#     explo_planner/config/exploration_fused_bag.yaml, re-synced into the
+#     overlay's share/ on every run (step 0), so host edits apply on the next
+#     run with no rebuild. It is the only params file: shared_params.yaml is
+#     not loaded, so a planner param a replay needs must be set here. Node
 #     name is fixed "explo_planner" (constructor), matching the yaml key. It
 #     idles in WAIT_FOR_MAP (sim-time clock isn't even running) until the bag
 #     brings up /clock, TF and the map.

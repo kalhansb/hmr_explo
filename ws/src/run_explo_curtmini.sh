@@ -118,7 +118,21 @@ fi
 # (not --packages-select) so the sibling explo_planner_msgs builds too.
 PLANNER_BIN=/tmp/ovl/install/explo_planner/lib/explo_planner/explo_planner_node
 OVL_SHARE=/tmp/ovl/install/explo_planner/share/explo_planner
-if [ -n "$REBUILD" ] || ! dex "test -x $PLANNER_BIN"; then
+# Fingerprint of the explo_planner code (sources, headers, msgs, CMake and
+# package files; config is re-synced on every run). The overlay is rebuilt
+# when it differs from the fingerprint stored at its last build, so a replay
+# never runs a binary older than the checkout.
+explo_src_hash() {
+  (cd "$HERE" && find explo_planner \
+       \( -name .git -o -name build -o -name install -o -name log \) -prune -o \
+       -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \
+                  -o -name '*.msg' -o -name '*.srv' -o -name '*.action' \
+                  -o -name CMakeLists.txt -o -name package.xml \) -print0 |
+     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40)
+}
+EXPLO_SRC_HASH="$(explo_src_hash)"
+EXPLO_STAMP=/tmp/ovl/explo_src.sha1
+if [ -n "$REBUILD" ] || ! dex "test -x $PLANNER_BIN && test \"\$(cat $EXPLO_STAMP 2>/dev/null)\" = $EXPLO_SRC_HASH"; then
   echo "[orch] installing nav2_msgs + building explo_planner overlay…"
   dex 'dpkg -s ros-jazzy-nav2-msgs >/dev/null 2>&1 ||
        { apt-get update && apt-get install -y ros-jazzy-nav2-msgs; }'
@@ -129,14 +143,16 @@ if [ -n "$REBUILD" ] || ! dex "test -x $PLANNER_BIN"; then
   dex 'source /opt/ros/jazzy/setup.bash && source /scovox/install/setup.bash &&
        cd /tmp/ovl && colcon build --packages-up-to explo_planner \
          --cmake-args -DCMAKE_BUILD_TYPE=Release'
+  dex "echo $EXPLO_SRC_HASH > $EXPLO_STAMP"
 else
-  echo "[orch] explo_planner overlay present — skipping build (REBUILD=1 to force)."
+  echo "[orch] explo_planner overlay matches the code — skipping build (REBUILD=1 to force)."
 fi
 
 # Params + RViz layouts live in the explo_planner repo and reach the container
 # only via install(DIRECTORY config launch rviz ...) in its CMakeLists. The build
-# above is SKIPPED whenever the binary already exists, so an edited or newly
-# added config would otherwise never arrive. Re-sync unconditionally: a few kB
+# above is SKIPPED while the binary matches the code (configs are not in its
+# fingerprint), so an edited or newly added config would otherwise never
+# arrive. Re-sync unconditionally: a few kB
 # of tar, and it turns parameter tuning into edit-and-rerun with no rebuild.
 tar -C "$HERE/explo_planner/explo_planner" -cf - config rviz | \
   docker exec -i "$CTR" bash -c "mkdir -p $OVL_SHARE && tar -C $OVL_SHARE -xf -"
