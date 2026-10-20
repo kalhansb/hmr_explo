@@ -64,6 +64,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCOVOX_DIR="$HERE/scovox"
 BAGS_DIR="$(cd "$HERE/../.." && pwd)/bags"
 CTR="scovox_curt"
+# Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
+# and outlives the container.
+RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
 
 BAG_BUNKER="/scovox/bags/2026_07_31_10_57_06__kalhan_2_"
 BAG_CURT="/scovox/bags/2026_07_31_11_24_12__kalhan_2_CURTMINI"
@@ -267,7 +270,7 @@ launch_planner() {  # $1=robot  $2=base_frame  $3=node_name  $4=nav_speed_mps
       -p goal_topic:=/$1/goal_pose \
       -p coordination_enabled:=true \
       -p roi_min_z:=-5.5 \
-      -p output_csv:=/tmp/explo_$1.csv \
+      -p output_csv:=/scovox/bags/explo-output/explo_${1}_$RUN_STAMP.csv \
       > /tmp/explo_$1.log 2>&1
   "
 }
@@ -320,5 +323,5 @@ for r in bunker curt; do
   dex "grep -aE 'planner ready|Waiting|selected goal|candidates rejected' /tmp/explo_$r.log | tail -6
        echo \"plan_steps=\$(grep -ac 'selected goal' /tmp/explo_$r.log 2>/dev/null)\"" || true
 done
-echo "[orch] CSVs: /tmp/explo_bunker.csv /tmp/explo_curt.csv inside $CTR"
+echo "[orch] CSVs: $BAGS_DIR/explo-output/explo_{bunker,curt}_$RUN_STAMP.csv"
 echo "[orch] nodes + RViz left running. Tear down with:  docker rm -f $CTR"

@@ -65,6 +65,10 @@ SCOVOX_DIR="$HERE/scovox"
 BAGS_DIR="$(cd "$HERE/../.." && pwd)/bags"
 BAG="/scovox/bags/2026_07_31_11_24_12__kalhan_2_CURTMINI"
 CTR="scovox_curt"
+# Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
+# and outlives the container.
+RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
+CSV="explo-output/explo_curtmini_$RUN_STAMP.csv"
 
 DUR="${1:-}"; DUR_ARG=""; [ -n "$DUR" ] && DUR_ARG="--playback-duration $DUR"
 # PERFORMANCE — both of these matter on this host (15 GB RAM, no swap):
@@ -202,7 +206,7 @@ docker exec -d "$CTR" bash -lc '
     -p dscovox_topic:=/robot1/dscovox_node/scovox \
     -p roi_min_z:=-5.5 \
     -p base_frame:=base_link_curt \
-    -p output_csv:=/tmp/exploration_curtmini.csv \
+    -p output_csv:=/scovox/bags/'"$CSV"' \
     > /tmp/explo.log 2>&1
 '
 
@@ -240,5 +244,5 @@ echo "----- explo_planner -----"
 dex 'grep -aE "planner ready|Waiting|selected goal|candidates rejected|Navigation|DONE" /tmp/explo.log | tail -15
      echo "plan_steps=$(grep -ac "selected goal" /tmp/explo.log 2>/dev/null)"
      echo "all_rejected_ticks=$(grep -ac "candidates rejected" /tmp/explo.log 2>/dev/null)"' || true
-echo "[orch] per-step CSV: /tmp/exploration_curtmini.csv inside $CTR"
+echo "[orch] per-step CSV: $BAGS_DIR/$CSV"
 echo "[orch] nodes + RViz left running. Tear down with:  docker rm -f $CTR"

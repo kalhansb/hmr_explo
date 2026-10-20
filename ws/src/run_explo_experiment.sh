@@ -64,6 +64,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOC_DIR="$HERE/hmr_localisation"
 SEG_DIR="$HERE/scovox/src/seg_pipeline"
 SCOVOX_DIR="$HERE/scovox"
+BAGS_DIR="$(cd "$HERE/../.." && pwd)/bags"   # scovox compose.yaml mounts it at /scovox/bags
+# Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
+# and outlives the container.
+RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
+CSV="explo-output/explo_fused_bag_$RUN_STAMP.csv"
 BAG="/ws/bags/2026_06_19_18_19_06__kalhan-map-test-2_"
 DUR="${1:-}"
 DUR_ARG=""; [ -n "$DUR" ] && DUR_ARG="--playback-duration $DUR"
@@ -233,7 +238,8 @@ dc_scovox exec -d scovox bash -lc '
   source /opt/ros/jazzy/setup.bash; source /scovox/install/setup.bash
   source /tmp/ovl/install/setup.bash
   exec ros2 run explo_planner explo_planner_node --ros-args \
-    --params-file /tmp/ovl/install/explo_planner/share/explo_planner/config/exploration_fused_bag.yaml > /tmp/explo.log 2>&1
+    --params-file /tmp/ovl/install/explo_planner/share/explo_planner/config/exploration_fused_bag.yaml \
+    -p output_csv:=/scovox/bags/'"$CSV"' > /tmp/explo.log 2>&1
 '
 
 # 3c) RViz inside the scovox container (candidates + selected goal + semantic
@@ -280,8 +286,8 @@ dc_scovox exec -T scovox bash -lc '
   grep -aE "planner ready|Waiting to start|selected goal|candidates rejected|Navigation (succeeded|failed)|DONE" /tmp/explo.log | tail -15
   echo "plan_steps=$(grep -ac "selected goal" /tmp/explo.log 2>/dev/null)"
   echo "all_rejected_ticks=$(grep -ac "candidates rejected" /tmp/explo.log 2>/dev/null)"
-  echo "per-step metrics CSV: /tmp/exploration_fused_bag.csv (in scovox container)"
 ' || true
+echo "per-step metrics CSV: $BAGS_DIR/$CSV"
 
 if [ -n "$RVIZ" ]; then LEAVE_UP=1; fi   # (plain && here would make the script exit 1)
 # cleanup() runs on EXIT
