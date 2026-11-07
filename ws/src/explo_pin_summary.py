@@ -131,7 +131,8 @@ def main():
     steps = []
     if os.path.exists(run + ".planner.csv"):
         with open(run + ".planner.csv") as fh:
-            steps = list(csv.DictReader(fh))
+            steps = [r for r in csv.DictReader(fh)
+                     if r.get("row_type", "step") == "step"]
     if steps:
         pt = [float(r["plan_time_ms"]) for r in steps]
         print(f"planner:       {len(steps)} plan steps, plan_time_ms "
