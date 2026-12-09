@@ -7,7 +7,6 @@ Artefacts read (all optional except the scovox log):
   <run>.{scovox,dscovox,planner,loc}.cpu.csv   time_sec,cpu_ticks,rss_kb @0.5s
   <run>.scovox.log     one `recv=` line per admitted scan
   <run>.dscovox.log    dscovox_diag: sources= src_voxels= fused_voxels=
-  <run>.planner.log    planner-side step/waiting lines
   <run>.planner.csv    MetricsLogger per-step rows (plan_time_ms etc.)
 
 The planner's MEAN cores is a duty-cycle number, not its cost — it is
@@ -97,9 +96,10 @@ def main():
     print(f"=== {os.path.basename(run)} ===")
 
     s = scovox_log(run + ".scovox.log")
-    if s and s["span"] > 0:
+    if s:
+        rate = (f"-> {(s['n'] - 1) / s['span']:.2f} Hz  " if s["span"] > 0 else "")
         print(f"scovox scans:  {s['n']} admitted in {s['span']:.1f} s "
-              f"-> {(s['n'] - 1) / s['span']:.2f} Hz  (bag offers 10 Hz)")
+              f"{rate}(bag offers 10 Hz)")
         if s["tail"]:
             g, rearm, rej, tf_fb = s["tail"]
             print(f"               gated={g} reject_gated={rej} rearm={rearm} "

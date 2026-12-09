@@ -68,6 +68,7 @@ BAGS_DIR="$(cd "$HERE/../.." && pwd)/bags"   # scovox compose.yaml mounts it at 
 # Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
 # and outlives the container.
 RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$BAGS_DIR/explo-output"   # host-owned, not created by root in the container
 CSV="explo-output/explo_fused_bag_$RUN_STAMP.csv"
 BAG="/ws/bags/2026_06_19_18_19_06__kalhan-map-test-2_"
 DUR="${1:-}"
@@ -133,7 +134,7 @@ explo_src_hash() {
        -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \
                   -o -name '*.msg' -o -name '*.srv' -o -name '*.action' \
                   -o -name CMakeLists.txt -o -name package.xml \) -print0 |
-     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40)
+     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40) || echo unknown
 }
 EXPLO_SRC_HASH="$(explo_src_hash)"
 EXPLO_STAMP=/tmp/ovl/explo_src.sha1

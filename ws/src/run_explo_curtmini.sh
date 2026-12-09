@@ -68,6 +68,7 @@ CTR="scovox_curt"
 # Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
 # and outlives the container.
 RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$BAGS_DIR/explo-output"   # host-owned, not created by root in the container
 CSV="explo-output/explo_curtmini_$RUN_STAMP.csv"
 
 DUR="${1:-}"; DUR_ARG=""; [ -n "$DUR" ] && DUR_ARG="--playback-duration $DUR"
@@ -132,7 +133,7 @@ explo_src_hash() {
        -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \
                   -o -name '*.msg' -o -name '*.srv' -o -name '*.action' \
                   -o -name CMakeLists.txt -o -name package.xml \) -print0 |
-     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40)
+     LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40) || echo unknown
 }
 EXPLO_SRC_HASH="$(explo_src_hash)"
 EXPLO_STAMP=/tmp/ovl/explo_src.sha1

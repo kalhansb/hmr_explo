@@ -67,6 +67,7 @@ CTR="scovox_curt"
 # Planner CSV: under the bags mount, so it is on the host (bags/explo-output)
 # and outlives the container.
 RUN_STAMP="$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$BAGS_DIR/explo-output"   # host-owned, not created by root in the container
 
 BAG_BUNKER="/scovox/bags/2026_07_31_10_57_06__kalhan_2_"
 BAG_CURT="/scovox/bags/2026_07_31_11_24_12__kalhan_2_CURTMINI"

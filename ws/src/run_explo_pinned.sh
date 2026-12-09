@@ -92,7 +92,7 @@ PLANNER_CFG="$OVL/install/explo_planner/share/explo_planner/config/exploration_f
 # Reap leftovers FIRST (a survivor re-publishes latched state into this run).
 for _p in "scovox_mapping_nod[e]" "dscovox_mapping_nod[e]" "explo_planner_nod[e]" \
           "lidar_localization_nod[e]" "static_transform_publishe[r]" "ros2 bag pla[y]"; do
-  pgrep -f "$_p" | xargs -r kill -9 2>/dev/null
+  pgrep -u "$USER" -f "$_p" | xargs -r kill -9 2>/dev/null || true
 done
 sleep 3
 
@@ -134,7 +134,8 @@ cleanup() {
   done
   kill -KILL "${PIDS[@]}" 2>/dev/null || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT TERM   # EXIT trap runs cleanup once, then the run stops
 
 # ---- odometry: static identity odom->base + SMALL_VGICP localizer -----------
 "$(ros2 pkg prefix tf2_ros)/lib/tf2_ros/static_transform_publisher" --x 0 --y 0 --z 0 \
@@ -256,7 +257,7 @@ fi
 last=0; idle=0
 while [ $idle -lt 10 ]; do
   sleep 2
-  cur=$(grep -ac 'recv=' "$OUT/$NAME.scovox.log" 2>/dev/null || echo 0)
+  cur=$(grep -ac 'recv=' "$OUT/$NAME.scovox.log" 2>/dev/null || true); cur=${cur:-0}
   if [ "$cur" -gt "$last" ]; then last=$cur; idle=0; else idle=$((idle+2)); fi
 done
 kill "${SAMPS[@]}" 2>/dev/null || true
