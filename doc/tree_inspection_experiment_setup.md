@@ -82,7 +82,7 @@ Then check on both robots:
 
 ## 2. Parameters
 
-Add one file per robot, `/scovox/bags/field/tree_curt.yaml` and
+Add one file per robot to the field folder, `tree_curt.yaml` and
 `tree_bunker.yaml`. It is loaded last, so it overrides `area.yaml`. The
 settings must be the same on both robots, and only the role differs:
 
@@ -117,7 +117,7 @@ One file per robot, holding the same trees and differing only in the topic.
 The `/**` key lets each robot's scheduler run under its own node name:
 
 ```yaml
-# /scovox/bags/field/targets_curt.yaml (targets_bunker.yaml: "/exploration/targets/bunker")
+# targets_curt.yaml, in the field folder (targets_bunker.yaml: "/exploration/targets/bunker")
 /**:
   ros__parameters:
     use_sim_time: false
@@ -147,14 +147,13 @@ cat > $FIELD/planner_$ROBOT.yaml <<END
     proximity_peer_pose_topics: ["$OTHER:$OTHER_POSE"]
 END
 CFG=$(ros2 pkg prefix explo_planner)/share/explo_planner/config
-mkdir -p /scovox/bags/explo-output
 ros2 run explo_planner explo_planner_node --ros-args -r __ns:=/$ROBOT \
     --params-file $CFG/shared_params.yaml \
     --params-file $CFG/exploration_real_robot.yaml \
     --params-file $FIELD/area.yaml \
     --params-file $FIELD/planner_$ROBOT.yaml \
     --params-file $FIELD/tree_$ROBOT.yaml \
-    2>&1 | tee -i /scovox/bags/explo-output/planner_${ROBOT}_$(date +%Y%m%d_%H%M).log
+    2>&1 | tee -i $FIELD/planner_${ROBOT}_$(date +%Y%m%d_%H%M).log
 ```
 
 The `tee` keeps the console log, which we need back, on the robot's disk next

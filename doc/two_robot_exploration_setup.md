@@ -58,13 +58,15 @@ the repository.
 
 ### Per robot: `robot.env`
 
-Save as `/scovox/bags/field/robot.env` on each robot. That is a path inside the
-`scovox` container; on the robot's disk it is `hmr_explo/bags/field/`. Create
-the folder first.
+Pick one folder on each robot for the files below and the planner's output,
+on the robot's disk and mounted into the scovox container, so nothing is lost
+when the container is removed. Below it is `<field folder>`, the path inside
+the container. Save this file there as `robot.env`.
 
 On `bunker`:
 
 ```bash
+export FIELD="<field folder>"
 export ROBOT="bunker"                # this robot
 export OTHER="curt"                  # the other one
 export CLOUD="/hesai/points"
@@ -81,13 +83,13 @@ export START_Y="-4.11"
 export START_Z="-1.17"
 export START_YAW="117.5"
 export OTHER_POSE="/curt/pcl_pose"   # the OTHER robot's pose topic
-export NAV2_PARAMS="/scovox/bags/field/nav2_bunker.yaml"
-export FIELD=/scovox/bags/field
+export NAV2_PARAMS="$FIELD/nav2_bunker.yaml"
 ```
 
 On `curt`:
 
 ```bash
+export FIELD="<field folder>"
 export ROBOT="curt"
 export OTHER="bunker"
 export CLOUD="/ouster/points"
@@ -104,8 +106,7 @@ export START_Y="0.0"
 export START_Z="-0.7"
 export START_YAW="13.0"
 export OTHER_POSE="/bunker/pcl_pose"
-export NAV2_PARAMS="/scovox/bags/field/nav2_curt.yaml"
-export FIELD=/scovox/bags/field
+export NAV2_PARAMS="$FIELD/nav2_curt.yaml"
 ```
 
 Numbers keep their decimal point (`1.0`, not `1`), or the node stops at startup.
@@ -134,7 +135,7 @@ that map stays nearly empty.
 
 ### Same on both robots: `area.yaml`
 
-Save as `/scovox/bags/field/area.yaml`. It must be identical on both robots.
+Save as `area.yaml` in the field folder. It must be identical on both robots.
 
 ```yaml
 /**:
@@ -145,7 +146,7 @@ Save as `/scovox/bags/field/area.yaml`. It must be identical on both robots.
     done_min_consecutive_steps: 3    # ... three steps in a row
     rendezvous_max_wait_sec: 600.0   # a robot out of contact waits at home this long (s)
     rendezvous_finish_at_home: true  # drive back to the start pose when done
-    output_csv: "/scovox/bags/explo-output/explo_{robot}_{stamp}.csv"
+    output_csv: "<field folder>/explo_{robot}_{stamp}.csv"
     # The area to explore: a rectangle, which may be rotated.
     roi_yaw_deg: 25.75               # its rotation from map +x
     roi_origin_x: -40.30             # where its own (0, 0) is in map
@@ -197,7 +198,7 @@ Start each terminal below like this, from the scovox checkout. Without
 docker compose exec -e ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET scovox bash
 source /scovox/install/setup.bash
 source /tmp/explo_ws/install/setup.bash    # where the user manual builds explo_planner
-source /scovox/bags/field/robot.env
+source <field folder>/robot.env
 ```
 
 If nav2 and the traversability map run outside this container, source that
@@ -435,8 +436,7 @@ first, then cancel the goal:
 ros2 service call /$ROBOT/navigate_to_pose/_action/cancel_goal action_msgs/srv/CancelGoal
 ```
 
-**After the run**, copy the planner CSV from `/scovox/bags/explo-output/` on
-each robot.
+**After the run**, copy the planner CSV from the field folder on each robot.
 
 Other problems: the
 [user manual](../ws/src/explo_planner/docs/user_manual.md#10-troubleshooting) §10.
