@@ -165,9 +165,13 @@ copies these three, in both directions, and nothing else:
 How the bridge copies them:
 
 - **Map updates:** reliable, queue 50, none dropped. The mapper sends only
-  what changed, and a full copy only when a new subscriber appears. If a
-  merger restarts, restart the bridge on both robots, or that merger never
-  gets the other robot's earlier map.
+  what changed, and a full copy only when something new subscribes to it. Here
+  that is the bridge, not the other robot's merger. So start the bridge on both
+  robots after A2 and before A3. If a merger restarts later, wait until it is
+  up, then restart the bridge on one robot at a time, with both robots standing
+  still. Otherwise that merger never gets the other robot's earlier map. Check:
+  `src_voxels` in the merger's `dscovox_diag` line is about the same on both
+  robots.
 - **`/exploration/intents`:** reliable, queue 8. Both robots use this name, so
   the bridge must not send back what it published itself: forward only
   messages whose `robot_id` is this robot, or have the bridge ignore its own
@@ -177,17 +181,32 @@ How the bridge copies them:
   message a second from each planner. A rate that keeps climbing is a loop.
 - **Pose:** reliable, queue 5, as the planner subscribes that way. Frame `map`.
 
+The bridge gives the other robot's topics the names in the table, which the
+steps below use. If a localiser publishes `/pcl_pose`, the bridge passes it on
+as `/<robot>/pcl_pose`.
+
 Everything else stays on its own robot, so the two robots may share other
-names: skip the Names checks above, and leave `SUBNET` out in section 3 so
-that only the bridge links the robots. The bridge gives the other robot's
-topics the names in the table, which the steps below use. If a localiser
-publishes `/pcl_pose`, the bridge passes it on as `/<robot>/pcl_pose`.
+names, and the Names checks above are not needed. This only holds if nothing
+but the bridge links the robots:
+
+- Leave `SUBNET` out wherever a step sets it: section 3 and A0. The containers
+  then hear only their own robot. Where a check below names `SUBNET`, look at
+  the bridge instead.
+- Start every ROS program outside those containers, such as the LiDAR driver
+  and nav2, with `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`. Without it they
+  reach the whole network.
+- Check, with both robots on:
+  `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ros2 node list --no-daemon` lists none
+  of the other robot's nodes, and no node twice.
 
 Keep A1 and A3 as they are. The merger places each robot's map by the first
 pose it receives from that robot, and A1 keeps that pose fixed for the whole
-run. If a robot keeps its own launches in place of B1 and B2, set B3's
-`planning_map_topic` to that robot's ground map topic, and check that nav2 runs
-under the robot's name: `ros2 action list` shows `/$ROBOT/navigate_to_pose`.
+run.
+
+If a robot keeps its own launches in place of B1 and B2, the planner file in B3
+must name that robot's ground map: `planning_map_topic: "<topic>"`, under
+`ros__parameters:`. nav2 must still run under the robot's name:
+`ros2 action list` shows `/$ROBOT/navigate_to_pose`.
 
 ## 3. Every terminal
 
