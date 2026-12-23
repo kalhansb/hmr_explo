@@ -189,6 +189,35 @@ robots, and 1 m of clearance around obstacles. Leave them for the first run.
   `hmr_localisation` container is fixed to it.
 - **Clocks.** Synchronised to within 50 ms (chrony).
 
+### If a bridge links the robots instead
+
+The steps below put both robots on one network, so every topic is seen on
+both. A bridge that copies only some topics between the robots works too. It
+copies these three, in both directions, and nothing else:
+
+| Topic | Sent by | Read by the other robot's | For |
+|---|---|---|---|
+| `/<robot>/scovox_node/scovox_bin` | mapper | merger | the merged map |
+| `/exploration/intents` | planner | planner | the goal each robot has claimed, where it is, and whether it has finished |
+| `/<robot>/pcl_pose` | localiser | planner | stopping for the other robot |
+
+How the bridge copies them:
+
+- **Map updates:** reliable, none dropped. The mapper sends only what changed,
+  and a full copy only when a new subscriber appears. If a merger restarts,
+  restart the bridge on both robots, or that merger never gets the other
+  robot's earlier map.
+- **`/exploration/intents`:** both robots use this name. Forward only messages
+  whose `robot_id` is this robot. Otherwise the other robot's messages come
+  back and loop, and its old claims never expire.
+- **Pose:** republish it reliable, as the planner subscribes that way.
+
+Everything else stays on its own robot, so the two robots may share other
+names: skip the Names checks above, and leave `SUBNET` out in section 3 so
+that only the bridge links the robots. The bridge gives the other robot's
+topics the names in the table, which the steps below use. If a localiser
+publishes `/pcl_pose`, the bridge passes it on as `/<robot>/pcl_pose`.
+
 ## 3. Every terminal
 
 Start each terminal below like this, from the scovox checkout. Without
