@@ -156,28 +156,38 @@ The steps below put both robots on one network, so every topic is seen on
 both. A bridge that copies only some topics between the robots works too. It
 copies these three, in both directions, and nothing else:
 
-| Topic | Sent by | Read by the other robot's | For |
-|---|---|---|---|
-| `/<robot>/scovox_node/scovox_bin` | mapper | merger | the merged map |
-| `/exploration/intents` | planner | planner | the goal each robot has claimed, where it is, and whether it has finished |
-| `/<robot>/pcl_pose` | localiser | planner | stopping for the other robot |
+| Topic | Type | Sent by | Read by the other robot's | For |
+|---|---|---|---|---|
+| `/<robot>/scovox_node/scovox_bin` | `scovox_msgs/msg/ScovoxMapBinary` | mapper | merger | the merged map |
+| `/exploration/intents` | `explo_planner_msgs/msg/RobotIntent` | planner | planner | the goal each robot has claimed, where it is, and whether it has finished |
+| `/<robot>/pcl_pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | localiser | planner | stopping for the other robot |
 
 How the bridge copies them:
 
-- **Map updates:** reliable, none dropped. The mapper sends only what changed,
-  and a full copy only when a new subscriber appears. If a merger restarts,
-  restart the bridge on both robots, or that merger never gets the other
-  robot's earlier map.
-- **`/exploration/intents`:** both robots use this name. Forward only messages
-  whose `robot_id` is this robot. Otherwise the other robot's messages come
-  back and loop, and its old claims never expire.
-- **Pose:** republish it reliable, as the planner subscribes that way.
+- **Map updates:** reliable, queue 50, none dropped. The mapper sends only
+  what changed, and a full copy only when a new subscriber appears. If a
+  merger restarts, restart the bridge on both robots, or that merger never
+  gets the other robot's earlier map.
+- **`/exploration/intents`:** reliable, queue 8. Both robots use this name, so
+  the bridge must not send back what it published itself: forward only
+  messages whose `robot_id` is this robot, or have the bridge ignore its own
+  publications. Otherwise the other robot's messages come back and loop, and
+  its old claims never expire. Check, with both planners exploring:
+  `ros2 topic hz /exploration/intents` shows about 2 Hz on each robot, one
+  message a second from each planner. A rate that keeps climbing is a loop.
+- **Pose:** reliable, queue 5, as the planner subscribes that way. Frame `map`.
 
 Everything else stays on its own robot, so the two robots may share other
 names: skip the Names checks above, and leave `SUBNET` out in section 3 so
 that only the bridge links the robots. The bridge gives the other robot's
 topics the names in the table, which the steps below use. If a localiser
 publishes `/pcl_pose`, the bridge passes it on as `/<robot>/pcl_pose`.
+
+Keep A1 and A3 as they are. The merger places each robot's map by the first
+pose it receives from that robot, and A1 keeps that pose fixed for the whole
+run. If a robot keeps its own launches in place of B1 and B2, set B3's
+`planning_map_topic` to that robot's ground map topic, and check that nav2 runs
+under the robot's name: `ros2 action list` shows `/$ROBOT/navigate_to_pose`.
 
 ## 3. Every terminal
 
@@ -300,7 +310,7 @@ height band, which does not suit sloping ground.
 | `ros2 topic hz $OTHER_POSE` | a steady rate | Wrong topic, or the other localiser was started without `SUBNET`. |
 | `ros2 run tf2_ros tf2_echo ${ROBOT}_map $BODY` | a pose | No map without it. Check the localiser and A1. |
 | Mapper console | no repeated `no exact-stamp TF … using Time(0) (stale pose)` | The pose arrives too late for the scan, which smears the map. |
-| RViz, `/<robot>/dscovox_node/pointcloud` | the ground both robots covered, lined up | Two offset copies: one localiser is wrong. A trail along a robot's path: raise its `MIN_RANGE`. |
+| RViz, `/<robot>/dscovox_node/pointcloud` | the ground both robots covered, lined up, and still lined up after a few minutes of driving | Two offset copies: one localiser is wrong. A trail along a robot's path: raise its `MIN_RANGE`. |
 
 More checks: [two-robot mapping](../ws/src/scovox/docs/multi_robot_mapping.md#5-check) §5.
 
